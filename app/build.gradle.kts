@@ -21,6 +21,7 @@ android {
         externalNativeBuild {
             cmake {
                 arguments += listOf(
+                    "-DCMAKE_BUILD_TYPE=Release",
                     "-DANDROID_STL=c++_shared",
                     "-DGGML_OPENMP=OFF",
                     "-DGGML_LLAMAFILE=OFF",
@@ -30,6 +31,7 @@ android {
                     "-DLLAMA_BUILD_SERVER=OFF",
                     "-DBUILD_SHARED_LIBS=OFF"
                 )
+                cFlags += listOf("-O3")
                 cppFlags += listOf("-O3", "-std=c++17")
             }
         }

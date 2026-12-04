@@ -285,7 +285,7 @@ class TranslatorViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
 
-            withContext(Dispatchers.IO) {
+            val genCode = withContext(Dispatchers.IO) {
                 LlamaBridge.generateStream(modelHandle, prompt, 256, callback)
             }
 
@@ -312,7 +312,10 @@ class TranslatorViewModel(application: Application) : AndroidViewModel(applicati
                     isTranslating = false,
                     translatedText = finalParsed.first,
                     pinyinText = finalParsed.second,
-                    history = updatedHistory
+                    history = updatedHistory,
+                    errorMessage = if (genCode < 0 && finalParsed.first.isBlank()) {
+                        "Lỗi engine dịch (mã $genCode). Hãy thử nạp lại model."
+                    } else null
                 )
             }
         }

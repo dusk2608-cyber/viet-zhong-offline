@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(llama_android LANGUAGES C CXX)
 
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+add_compile_options(-O3)
+
 include(FetchContent)
 
 set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
@@ -20,6 +26,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(llama_cpp)
 
 add_library(llama_android SHARED llama_android.cpp)
+
+target_compile_options(llama_android PRIVATE -O3)
 
 target_include_directories(llama_android PRIVATE
     ${llama_cpp_SOURCE_DIR}/include
