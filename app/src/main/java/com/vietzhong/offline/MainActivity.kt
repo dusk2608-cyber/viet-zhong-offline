@@ -7,6 +7,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Translate
@@ -15,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.vietzhong.offline.ui.TranslatorViewModel
 import com.vietzhong.offline.ui.components.FullscreenCardDialog
+import com.vietzhong.offline.ui.screens.ChatScreen
 import com.vietzhong.offline.ui.screens.ModelScreen
 import com.vietzhong.offline.ui.screens.PhrasebookScreen
 import com.vietzhong.offline.ui.screens.TranslateScreen
@@ -48,7 +50,8 @@ class MainActivity : ComponentActivity() {
                                 Text(
                                     when (selectedTab) {
                                         0 -> "Dịch Việt ↔ Trung Offline"
-                                        1 -> "Sổ tay Du lịch Trung Quốc"
+                                        1 -> "Hỏi đáp AI Offline"
+                                        2 -> "Sổ tay Du lịch Trung Quốc"
                                         else -> "Quản lý Model AI & Giọng đọc"
                                     }
                                 )
@@ -67,12 +70,18 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = selectedTab == 1,
                                 onClick = { selectedTab = 1 },
-                                icon = { Icon(Icons.Default.MenuBook, contentDescription = null) },
-                                label = { Text("Sổ tay") }
+                                icon = { Icon(Icons.Default.Chat, contentDescription = null) },
+                                label = { Text("Hỏi đáp") }
                             )
                             NavigationBarItem(
                                 selected = selectedTab == 2,
                                 onClick = { selectedTab = 2 },
+                                icon = { Icon(Icons.Default.MenuBook, contentDescription = null) },
+                                label = { Text("Sổ tay") }
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 3,
+                                onClick = { selectedTab = 3 },
                                 icon = { Icon(Icons.Default.SmartToy, contentDescription = null) },
                                 label = { Text("Model AI") }
                             )
@@ -98,13 +107,21 @@ class MainActivity : ComponentActivity() {
                                     viewModel.updateInputText(item.sourceText)
                                 },
                                 onClearHistory = viewModel::clearHistory,
-                                onGoToModels = { selectedTab = 2 }
+                                onGoToModels = { selectedTab = 3 }
                             )
-                            1 -> PhrasebookScreen(
+                            1 -> ChatScreen(
+                                state = state,
+                                onInputChange = viewModel::updateChatInput,
+                                onSend = viewModel::sendChatMessage,
+                                onStop = viewModel::stopChat,
+                                onClearChat = viewModel::clearChat,
+                                onGoToModels = { selectedTab = 3 }
+                            )
+                            2 -> PhrasebookScreen(
                                 onSpeakChinese = viewModel::speakChinese,
                                 onShowFullscreen = viewModel::showFullscreen
                             )
-                            2 -> ModelScreen(
+                            3 -> ModelScreen(
                                 state = state,
                                 catalog = viewModel.getCatalog(),
                                 ttsStatus = ttsStatus,

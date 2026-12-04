@@ -30,12 +30,21 @@ data class FullscreenCardData(
     val isChinesePrimary: Boolean
 )
 
+data class ChatMessage(
+    val id: Long,
+    val isUser: Boolean,
+    val text: String
+)
+
 data class TranslatorUiState(
     val viToZh: Boolean = true,
     val inputText: String = "",
     val translatedText: String = "",
     val pinyinText: String = "",
     val isTranslating: Boolean = false,
+    val chatInput: String = "",
+    val chatMessages: List<ChatMessage> = emptyList(),
+    val isChatting: Boolean = false,
     val isModelLoading: Boolean = false,
     val loadedModelName: String? = null,
     val downloadedFiles: List<File> = emptyList(),
@@ -312,6 +321,97 @@ class TranslatorViewModel(application: Application) : AndroidViewModel(applicati
     fun stopTranslation() {
         LlamaBridge.stopGeneration()
         _uiState.update { it.copy(isTranslating = false) }
+    }
+
+    fun updateChatInput(text: String) {
+        _uiState.update { it.copy(chatInput = text) }
+    }
+
+    fun clearChat() {
+        _uiState.update { it.copy(chatMessages = emptyList()) }
+    }
+
+    fun stopChat() {
+        LlamaBridge.stopGeneration()
+        _uiState.update { it.copy(isChatting = false) }
+    }
+
+    fun sendChatMessage(overrideText: String? = null) {
+        val text = (overrideText ?: _uiState.value.chatInput).trim()
+        if (text.isBlank()) return
+        if (modelHandle == 0L) {
+            _uiState.update {
+                it.copy(errorMessage = "Chưa có model AI offline. Vào tab 'Model AI' để tải hoặc nạp model trước nhé!")
+            }
+            return
+        }
+        if (_uiState.value.isChatting || _uiState.value.isTranslating) return
+
+        val userMsg = ChatMessage(id = System.currentTimeMillis(), isUser = true, text = text)
+        val assistantMsgId = System.currentTimeMillis() + 1
+        val historyForPrompt = (_uiState.value.chatMessages + userMsg).takeLast(6)
+        val prompt = buildChatPrompt(historyForPrompt)
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    chatInput = if (overrideText == null) "" else it.chatInput,
+                    chatMessages = it.chatMessages + userMsg + ChatMessage(assistantMsgId, false, ""),
+                    isChatting = true,
+                    errorMessage = null
+                )
+            }
+
+            val rawBuffer = StringBuilder()
+            val callback = object : TokenCallback {
+                override fun onTokenBytes(bytes: ByteArray) {
+                    rawBuffer.append(bytes.toString(Charsets.UTF_8))
+                    val cleaned = rawBuffer.toString()
+                        .replace("<|im_end|>", "")
+                        .replace("<|endoftext|>", "")
+                    _uiState.update { state ->
+                        state.copy(
+                            chatMessages = state.chatMessages.map { msg ->
+                                if (msg.id == assistantMsgId) msg.copy(text = cleaned) else msg
+                            }
+                        )
+                    }
+                }
+            }
+
+            withContext(Dispatchers.IO) {
+                LlamaBridge.generateStream(modelHandle, prompt, 512, callback)
+            }
+
+            val finalReply = rawBuffer.toString()
+                .replace("<|im_end|>", "")
+                .replace("<|endoftext|>", "")
+                .trim()
+
+            _uiState.update { state ->
+                state.copy(
+                    isChatting = false,
+                    chatMessages = state.chatMessages.map { msg ->
+                        if (msg.id == assistantMsgId) msg.copy(text = finalReply.ifBlank { "(Không có phản hồi)" }) else msg
+                    }
+                )
+            }
+        }
+    }
+
+    private fun buildChatPrompt(messages: List<ChatMessage>): String {
+        val sb = StringBuilder()
+        sb.append("<|im_start|>system\n")
+        sb.append("Bạn là trợ lý AI du lịch thông minh chạy offline trên điện thoại. ")
+        sb.append("Hãy trả lời ngắn gọn, rõ ràng, hữu ích bằng tiếng Việt (kèm chữ Trung/Pinyin nếu người dùng hỏi về tiếng Trung).")
+        sb.append("<|im_end|>\n")
+        for (m in messages) {
+            val role = if (m.isUser) "user" else "assistant"
+            sb.append("<|im_start|>").append(role).append("\n")
+            sb.append(m.text).append("<|im_end|>\n")
+        }
+        sb.append("<|im_start|>assistant\n")
+        return sb.toString()
     }
 
     fun speakChinese(text: String) {
